@@ -1,0 +1,61 @@
+# Codex teacher-generation config.
+#
+# Drives gauntlet_tau_harness.teacher_data.generate_codex_dataset. The Codex CLI
+# command is fully configurable and not hardcoded. If Codex is not available
+# (codex.enabled: false, or the binary isn't found), the generator falls back to
+# a deterministic simulated author that still produces REAL code patches verified
+# by re-running the real tau2 task. Candidates authored that way are labelled
+# teacher="codex_simulated" so the data stays honest.
+
+harness_config: "gauntlet_tau_harness/config.yaml"
+
+# --- Codex CLI ---
+codex:
+  enabled: true                   # shell out to a real Codex CLI
+  allow_simulated_fallback: false # true only for local smoke tests, not final data
+  codex_command: ["codex", "exec", "--skip-git-repo-check"]
+  codex_prompt_file: "AGENTS.md"
+  pass_prompt_as: "stdin"         # stdin | arg | none  (how AGENTS.md reaches codex)
+  timeout_seconds: 300
+  workspace_mode: "minimal"       # minimal (knobs.py+config+evals) | full (whole package copy)
+
+# --- generation loop ---
+generation:
+  max_parallel: 2
+  candidates_per_bundle: 3        # real-Codex: attempts/bundle; simulated: rejected variants/bundle
+  negatives_per_bundle: 3         # real-Codex: deterministic verified negatives/bundle for DPO contrast
+  max_total_codex_runs: 5000
+  budget_limit: null              # optional numeric cost ceiling if runner records costs
+  target_sft_examples: 1000
+  target_dpo_pairs: 2000
+  max_consecutive_failures: 50
+  # domains + failure types swept to build the answer-free bundle supply
+  domains: ["retail", "airline", "telecom"]
+  failure_types:
+    - token_bloat
+    - wrong_tool_schema
+    - missing_state_persistence
+    - repeated_failed_action
+    - weak_final_verification
+    - missing_grounding
+    - hallucinated_success
+  tasks_per_domain: 60            # cap of mutating tasks loaded per domain
+  prefer_real_bundles: true       # use real failed/inefficient runs first, then synthetic
+  real_bundle_glob: "gauntlet_tau_harness/data/bundles/*.json"
+
+# --- acceptance ---
+acceptance:
+  rule: "codex"                   # success up OR tokens -15% OR fewer bad calls (no success regression)
+  min_token_reduction_percent: 15
+
+# --- paths ---
+paths:
+  candidates_dir: "gauntlet_tau_harness/data/candidates"
+  bundles_dir: "gauntlet_tau_harness/data/bundles"
+  workspaces_dir: "gauntlet_tau_harness/data/teacher_workspaces"
+  training_dir: "gauntlet_tau_harness/data/training"
+  state_file: "gauntlet_tau_harness/data/training/codex_progress.json"
+  sft_out: "gauntlet_tau_harness/data/training/sft_codex.jsonl"
+  dpo_out: "gauntlet_tau_harness/data/training/dpo_codex.jsonl"
+  manifest_out: "gauntlet_tau_harness/data/training/dataset_manifest.json"
+  quality_report_out: "gauntlet_tau_harness/data/training/quality_report.md"

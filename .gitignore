@@ -1,0 +1,33 @@
+# Secrets
+.env
+*.env
+!*.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Generated datasets / runs (regenerable; too large for git — use Modal volumes / LFS)
+gauntlet_tau_harness/data/runs/
+gauntlet_tau_harness/data/teacher_workspaces/
+gauntlet_tau_harness/data/bundles/
+gauntlet_tau_harness/data/bundles_code/
+gauntlet_tau_harness/data/candidates/
+gauntlet_tau_harness/data/candidates_code/
+gauntlet_tau_harness/data/repairs/
+gauntlet_tau_harness/data/training/*.jsonl
+gauntlet_tau_harness/data/training/*.json
+# keep the small, hand-maintained dataset READMEs/specs if any
+!gauntlet_tau_harness/data/training/README.md
+
+# Model artifacts / pulled adapters
+qwen-repair-sft/
+*.safetensors
+*.bin
+out/
+
+# Logs
+*.log
+codegen.log

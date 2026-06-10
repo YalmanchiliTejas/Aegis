@@ -1,0 +1,73 @@
+# Gauntlet tau-bench harness configuration
+#
+# This config drives BOTH the baseline and optimized harnesses and the
+# teacher/verify pipeline. It points at a real tau2-bench checkout and an
+# actual model. If no model API key is available the model client falls back
+# to a deterministic scripted agent that still runs the REAL tau2 environment
+# and is graded by the REAL tau2 DB-hash verifier (see model_client/).
+
+benchmark_root: "../tau2-bench"   # path to a real tau-bench / tau2-bench checkout
+benchmark_name: "tau2-bench"
+domain: "retail"                  # retail | airline | telecom | mock
+num_tasks: 10
+task_ids: null                    # null = first num_tasks mutating tasks; or a list of ids
+
+model:
+  provider: "openai_compatible"   # openai_compatible | local | scripted
+  model_name: "gpt-4o-mini"
+  base_url: null                  # null = OpenAI default; set for any OpenAI-compatible server
+  api_key_env: "OPENAI_API_KEY"
+  temperature: 0.2
+  max_tokens: 2048
+
+local_model:
+  enabled: false
+  model_name_or_path: "Qwen/Qwen2.5-Coder-7B-Instruct"
+  device_map: "auto"
+
+run:
+  max_steps: 20
+  timeout_seconds: 180
+  save_full_trace: true
+
+repair:
+  allowed_edit_paths:
+    - "gauntlet_tau_harness/harness/"
+    - "gauntlet_tau_harness/config.yaml"
+    - "gauntlet_tau_harness/evals/"
+    - "gauntlet_tau_harness/repair_data/"
+  forbidden_edit_paths:
+    - "data/benchmark/"
+    - "clone_data/"
+    - "customer_data/"
+    - "tau2-bench/"
+    - ".env"
+    - "secrets"
+  material_token_reduction_percent: 20
+
+# --- code-repair teacher (LLM proposer for generate_code_dataset) ---
+# Both backends are the same OpenAI-compatible chat API; they differ only by
+# base_url / api_key / model. The teacher PROPOSES code patches; the tau2
+# verifier filters them (rejection sampling).
+teacher:
+  default: qwen
+  backends:
+    qwen:                                    # Qwen3.6-Coder served by vLLM on Modal
+      base_url: "https://tyalaman03--qwen-coder-vllm-serve.modal.run/v1"   # vLLM OpenAI endpoint
+      api_key_env: "MODAL_API_KEY"           # vLLM often accepts any/empty key
+      model: "Qwen/Qwen3-Coder-Next"         # the served model id (matches MODEL_REPO)
+      temperature: 0.7
+      max_tokens: 8192
+    openai:                                  # GPT-5.4-mini via OpenAI API key
+      base_url: null                         # null = default OpenAI endpoint
+      api_key_env: "OPENAI_API_KEY"
+      model: "gpt-5.4-mini"
+      temperature: 0.7
+      max_tokens: 8192
+    student:                                 # OUR fine-tuned repair-coder (the live loop)
+      base_url: null                         # set to the served vLLM endpoint, e.g.
+                                             #   https://<you>--repair-coder-vllm-serve.modal.run/v1
+      api_key_env: "MODAL_API_KEY"
+      model: "repair-coder"                  # served model id (merged sft/dpo adapter)
+      temperature: 0.4
+      max_tokens: 4096
